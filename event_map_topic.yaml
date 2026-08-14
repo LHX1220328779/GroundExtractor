@@ -1,0 +1,44 @@
+# rtfbag->clip 的唯一默认话题配置；新增或修改话题只编辑本文件。
+# rtf2ros.sh 会把本文件的绝对路径显式传给 perceptioncalibration_new。
+- event_name: "/Conch/Driver/Lidar/DriverLidarApplication/Service/Host/ServiceProvider/DriverLidar_f_DdsProvidedServiceInstance"
+  topic_name: "front_lidar"
+  type: "/Conch/Driver/Lidar/DriverLidarMsgDataType/tstDriverLidarMsg"
+- event_name: "/Conch/Imu/ImuApplication/Service/Host/ImuServiceProvider/ImuDdsProvidedServiceInstance"
+  # 组合导航 INS 的融合消息，不是只有角速度/加速度的裸 IMU；clip_converter
+  # 会从中提取 UTC、局部位置和姿态生成 imu/IMU.csv，供同步及最终合图使用；
+  # MCAP 除 imu_data 外还派生 imu_data/navsat_fix、imu_data/odometry 和
+  # imu_data/ins_status。Odometry 平移固定为 [st_point_3d.x,
+  # st_point_3d.y, f_pos_alt]。
+  topic_name: "imu_data"
+  type: "/Conch/Imu/ImuMsgDataType/tstDriverImuMsg"
+  # 这些不是 RTF 中的独立 event，而是转换器从同一条 tstDriverImuMsg
+  # 剥离出的标准 ROS2 话题。必须在此显式声明；转换器会校验三项齐全、角色
+  # 与类型匹配，并严格按这里的 topic_name 写 MCAP，禁止配置与产物不一致。
+  derived_topics:
+    - role: "navsat_fix"
+      topic_name: "imu_data/navsat_fix"
+      type: "sensor_msgs/msg/NavSatFix"
+    - role: "odometry"
+      topic_name: "imu_data/odometry"
+      type: "nav_msgs/msg/Odometry"
+    - role: "ins_status"
+      topic_name: "imu_data/ins_status"
+      type: "diagnostic_msgs/msg/DiagnosticArray"
+- event_name: "/Conch/Driver/Lidar/DriverLidarApplication/Service/Host/ServiceProvider/DriverLidar_b_DdsProvidedServiceInstance"
+  topic_name: "back_lidar"
+  type: "/Conch/Driver/Lidar/DriverLidarMsgDataType/tstDriverLidarMsg"
+- event_name: "/Conch/Driver/Lidar/DriverLidarApplication/Service/Host/ServiceProvider/DriverLidar_fl_DdsProvidedServiceInstance"
+  topic_name: "front_left_lidar"
+  type: "/Conch/Driver/Lidar/DriverLidarMsgDataType/tstDriverLidarMsg"
+- event_name: "/Conch/Driver/Lidar/DriverLidarApplication/Service/Host/ServiceProvider/DriverLidar_fr_DdsProvidedServiceInstance"
+  topic_name: "front_right_lidar"
+  type: "/Conch/Driver/Lidar/DriverLidarMsgDataType/tstDriverLidarMsg"
+- event_name: "/Conch/Driver/Cam/DriverCamApplication/Service/Host/ServiceProvider/CamDdsProvidedServiceInstance71"
+  # 编码相机的 topic_name 是帧/落盘命名空间，实际 MCAP 传输话题带
+  # /ffmpeg 后缀；与 IMU 派生话题一样显式声明，避免配置与产物不一致。
+  topic_name: "midrange_camera"
+  type: "/HuaweiMDC/PlatformServiceInterface/CameraMsgDataType/CameraPublishEncodedStruct"
+  derived_topics:
+    - role: "ffmpeg"
+      topic_name: "midrange_camera/ffmpeg"
+      type: "ffmpeg_image_transport_msgs/msg/FFMPEGPacket"

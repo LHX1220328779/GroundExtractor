@@ -1,0 +1,228 @@
+# GroundExtractor 统一生产配置
+#
+# 本文件是整个 C++ 项目的唯一默认参数源。UI 的“重置”会重新读取本文件，
+# “保存”会原位更新当前值，同时保留本文件中的中文说明。
+# 调参建议：一次只修改同一功能组中的少量参数，并结合实时预览确认效果。
+
+schema_version: 9
+
+# -----------------------------------------------------------------------------
+# 流水线阶段
+# -----------------------------------------------------------------------------
+pipeline:
+  # 是否在“一键运行”中执行原始数据整理；已有标准数据时可关闭。
+  run_dataset_stage: true
+  # 是否在“一键运行”中执行 OCC 推理。
+  run_inference_stage: true
+  # 是否在“一键运行”中执行逐帧精修。
+  run_refine_stage: true
+
+# -----------------------------------------------------------------------------
+# 原始数据整理
+# -----------------------------------------------------------------------------
+dataset:
+  # 并行 bag 数；机械盘建议 2~4，NVMe 可逐步提高，过大会争抢 I/O。
+  max_workers: 8
+  # 雷达每 N 帧抽取一帧；越小数据越密，后续点云推理耗时近似线性增长。
+  max_sweeps: 10
+  # 图像每 N 帧抽取一帧；1 表示保留全部可解码图像，并逐帧匹配最近 IMU。
+  image_sampling_stride: 30
+  # 四雷达最大同步差/ns；错位时减小，丢帧多时谨慎增大。
+  lidar_sync_tolerance_ns: 50000000
+  # 图像匹配最近 IMU 的最大时间差/ns；高速运动不建议超过 100ms。
+  camera_sync_tolerance_ns: 100000000
+  # 雷达匹配最近 IMU 的最大时间差/ns；应优先修复时间源。
+  imu_sync_tolerance_ns: 500000000
+  # 是否合并四雷达并去除车身，对应原命令 --use_merge。
+  merge_lidars: true
+  # 是否复制相机数据；纯点云交付时可关闭。
+  copy_cameras: false
+  # rtfbag→clip 时是否并行保存标准 ROS2 MCAP bag；关闭时不占用额外空间。
+  save_ros2_mcap: false
+  # 仅在处理内存中平滑组合导航 XYZ；不修改 data_clip/imu/IMU.csv 原始数据。
+  smooth_navigation_trajectory: false
+  # 危险选项：是否允许清理源 bag；交付环境保持 false。
+  destructive_source_cleanup: false
+  # 输出完整时跳过；参数改变后需要复算时关闭。
+  skip_completed: true
+  # 车体坐标去除盒。逐轴结合点云检查，范围过大会误删真实目标。
+  truck_removal_boxes: [{"maximum":[5,11,6],"minimum":[-5,3.7,-1.5],"name":"车身前部"},{"maximum":[5,4,6],"minimum":[-5,-8,-1.5],"name":"车身主体"}]
+
+# -----------------------------------------------------------------------------
+# OCC 推理
+# -----------------------------------------------------------------------------
+inference:
+  # 默认设备。程序启动时始终强制 CPU，GPU 只能在本次 UI 会话中手动选择。
+  backend: "cpu"
+  # ONNX Runtime 算子内线程；本机实测 10 线程延迟最低，继续增大会争抢内存带宽。
+  cpu_threads: 10
+  # 图间并行线程；单帧流式通常保持 0。
+  inter_op_threads: 0
+  # ORT 并行图执行；仅在真实数据基准确认更快后启用。
+  parallel_execution: false
+  # BIN 每点维数，本项目 xyzirt=6；设置错误会造成整文件错位。
+  load_dim: 6
+  # 模型使用 xyz+intensity=4；必须与训练配置一致。
+  use_dim: 4
+  # 每柱最大点数，属于 ONNX 固定契约，不可单独改变。
+  max_points_per_voxel: 20
+  # 最大 pillar 数，属于 ONNX 固定契约。
+  max_voxels: 50000
+  # 训练点云范围 [xmin,ymin,zmin,xmax,ymax,zmax]；改变后需重新训练/导出。
+  point_cloud_range: [-24,-32,-2,24,48,4]
+  # 检测框中心保留范围；可小幅收紧以抑制边缘误检。
+  post_center_range: [-28,-32,-2,28,52,4]
+  # PointPillars 体素尺寸；属于模型契约。
+  voxel_size: [0.20000000298023224,0.20000000298023224,6]
+  # 检测头下采样倍数；错误会使检测框整体偏移。
+  output_size_factor: 4
+  # 最终检测分数阈值；误检多时提高，漏检多时缓慢降低。
+  score_threshold: 0.100000001490116
+  # 旋转 NMS IoU；重复框多时降低，邻近目标互抑时提高。
+  nms_iou_threshold: 0.200000002980232
+  # NMS 前候选上限；增大可改善密集场景召回但增加 CPU 耗时。
+  nms_pre_max: 1000
+  # 每任务 NMS 后上限；确认发生截断时再增加。
+  nms_post_max: 83
+  # 保存 det JSON/BIN。
+  save_detections: true
+  # 保存 OCC NPZ。
+  save_occupancy: true
+  # 保存语义 PCD；后续地面精修依赖此输出。
+  save_semantic_pcd: true
+  # 保存 BEV PNG；批处理会增加编码与 I/O 开销。
+  save_png: false
+  # false=原始点语义着色，true=OCC 体素叠加。
+  pcd_overlay_mode: false
+  # OCC 空间范围；必须与网络输出网格一致。
+  occupancy_range: [-24,-32,-2,24,48,4]
+  # OCC 单元尺寸；必须与 120x200x15 输出一致。
+  occupancy_voxel_size: [0.4000000059604645,0.4000000059604645,0.4000000059604645]
+
+# -----------------------------------------------------------------------------
+# 逐帧精修
+# -----------------------------------------------------------------------------
+refine:
+  # 各功能区总开关；对应 UI 分类标题右侧开关，默认全部开启。
+  low_region_group_enabled: true
+  slope_restore_group_enabled: true
+  green_sampling_group_enabled: true
+  red_sampling_group_enabled: true
+  box_filter_group_enabled: true
+  output_filter_group_enabled: true
+  # [低矮红区修正] point=逐点高度判断，region=整片统计；坡面推荐 point。
+  mode: "point"
+  # BEV 网格边长/m；越小越精细，内存与耗时按平方增加。
+  grid_size: 0.200000002980232
+  # 红区膨胀格数；碎片连不上时增大，独立区域粘连时减小。
+  dilate_cells: 4
+  # 仅小于该面积/格的连通区域参与改绿。
+  area_threshold_cells: 1400
+  # 低于该车体 Z 的候选才改绿；结合坡路预览微调。
+  height_threshold: 0.5
+  # region 高度统计：p95/max/mean/median，p95 对少量高点较稳健。
+  height_statistic: "p95"
+  # 连通邻域：8 可连接斜向格，4 更严格分离。
+  connectivity: 8
+  # 被视为不可通行的语义标签。
+  unfree_labels: [6]
+  # 是否同时把 RGB=(255,0,0) 当作不可通行点。
+  use_red_color_as_unfree: true
+  # 修正后的可通行标签及颜色。
+  corrected_label: 1
+  corrected_rgb: [80,220,80]
+  # [坡面恢复] 局部统计网格/m；越小越局部但更敏感。
+  restore_cell_size: 0.200000002980232
+  # 局部 Z 跨度超过此值时恢复原不可通行标签。
+  restore_z_range: 0.200000002980232
+  # [绿色降采样] 所有帧、所有场景汇总为全局地图后统一执行的体素尺寸/m。
+  green_voxel_size: 0.3
+  # 历史兼容开关：local 表示启用最终全局体素滤波，off 表示关闭。
+  green_voxel_scope: "local"
+  # [红色降采样] 全局汇总后统一执行；与绿色使用独立体素占用表。
+  red_voxel_size: 0.3
+  # [检测框过滤] 已迁移到“全局精修”，逐帧精修不再删除检测框内点。
+  remove_detection_box_points: false
+  # 以下旧逐帧检测框参数仅保留兼容，不再参与逐帧精修。
+  detection_box_margin: 0.5
+  detection_box_xy_expand: 0.200000002980232
+  filter_cone_boxes: false
+  cone_upper_point_threshold: 3
+  cone_score_threshold: 0.200000002980232
+  # [输出过滤] 仅保留 OCC 语义 1/4/6。
+  keep_by_occupancy_and_boxes: true
+  # 按车体局部矩形裁剪后再合图。
+  crop_enabled: true
+  crop_forward: 30
+  crop_backward: 3
+  crop_width: 45
+  # 已存在输出时跳过；参数改变后复算必须关闭。
+  skip_existing: false
+
+# -----------------------------------------------------------------------------
+# 地图合并
+# -----------------------------------------------------------------------------
+merge:
+  # 是否在“一键运行”中执行地图合并。
+  enabled: true
+  # 位姿四元数顺序；当前数据为 xyzw，错误会造成地图旋转畸变。
+  quaternion_order: "xyzw"
+  # pose_to_world=车体到世界；仅当数据定义相反时改为 world_to_pose。
+  pose_direction: "pose_to_world"
+  # 仅控制单场景 merge()：false 保留上游 INS 原点；true 将该场景首帧设为原点。
+  # 最终 global_map.pcd 为保证跨场景对齐，始终保留共同的上游 INS 原点。
+  relative_to_first: false
+  # PCD 与最近位姿的最大时间差/ns；高速场景建议收紧。
+  max_pose_difference_ns: 50000000
+
+# -----------------------------------------------------------------------------
+# 全局精修（独立于一键流水线，读取全局地图并仅在显式保存时写回）
+# -----------------------------------------------------------------------------
+global_refine:
+  # 全局地图内存编辑功能开关，默认全部开启。
+  manual_box_group_enabled: true
+  red_filter_group_enabled: true
+  yellow_filter_group_enabled: true
+  green_filter_group_enabled: true
+  # 是否删除“保留红点簇”二维区域内的绿色点；关闭时只删稀疏红点簇。
+  red_remove_green_in_kept_regions: true
+  # 红点相邻搜索半径/m；与黄点过滤同类，半径内连通为同一簇。
+  red_cluster_radius: 0.200000002980232
+  # 红点簇点数严格小于该值时删除；用于剔除远处土坡/挡墙等稀疏红点。
+  red_delete_below_points: 100
+  # 保留红点簇生成二维区域的 XY 网格边长/m；只影响红区内绿点删除。
+  red_region_cell_size: 0.300000011920929
+  # 保留红区外扩格数；绿点误删时降低，红区漏删绿点时增大。
+  red_region_dilation_cells: 1
+  # [全局检测框过滤] 优先读取逐帧精修输出 det JSON，缺失时回退推理 det；按 pose 转到世界坐标后删除有效框内点。
+  box_filter_group_enabled: true
+  # 全局检测框 Z/XY 外扩；边缘残点多时增加，侵蚀路面时减小。
+  detection_box_margin: 0.100000001490116
+  detection_box_xy_expand: 0.100000001490116
+  # 锥桶过滤：仅删除分数低于阈值且框内上方 3/4 空间真实非白点数小于阈值的框内点；检测框线点不计数。
+  filter_cone_boxes: true
+  cone_score_threshold: 0.800000011920929
+  cone_minimum_points: 3
+  # 警示牌过滤：与锥桶独立调节，只处理 warning_signs。
+  filter_warning_sign_boxes: true
+  warning_sign_score_threshold: 0.800000011920929
+  warning_sign_minimum_points: 3
+  # 石头类别过滤：同样使用低置信度 + 上方 3/4 真实非白点数不足判据；检测框线点不计数。
+  filter_stone_boxes: true
+  stone_score_threshold: 0.699999988079071
+  stone_minimum_points: 100
+  # 黄点相邻搜索半径/m；只聚类当前白色虚线框和 cone/warning_signs/stone 检测框之外的 label=4 点。
+  yellow_cluster_radius: 0.200000002980232
+  # 黄点簇点数严格小于该值时删除；小目标误删时降低。
+  yellow_delete_below_points: 200
+  # 绿色浮点检测 XY 网格边长/m；越小越局部，边界敏感度越高。
+  green_grid_size: 0.600000023841858
+  # 同一网格绿点最大最小 Z 跨度超过该值时才检查浮点。
+  green_z_span_threshold: 0.5
+  # 删除高于网格最低绿点该高度/m 的 label=1 点。
+  green_remove_above_minimum: 0.5
+  # UI 点大小；只影响显示，不影响算法及保存。
+  display_point_size: 1
+  false_positive_filter_enabled: true
+  false_positive_cluster_radius: 0.300000011920929
+  false_positive_minimum_boxes: 3

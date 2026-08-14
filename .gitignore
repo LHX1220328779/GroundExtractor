@@ -1,0 +1,36 @@
+# Build artifacts
+build/
+bin/
+
+# Object files
+*.o
+*.o.d
+
+# Shared libraries
+*.so
+*.so.*
+
+# ONNX model files (large binaries, use Git LFS if needed)
+# onnx/*.onnx
+
+# Backup directories
+src/.calibration_readonly_backup_*/
+src/.ui_readonly_backup_*/
+
+# IDE / editor
+.vscode/
+.idea/
+*.swp
+*~
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# CMake generated
+CMakeCache.txt
+CMakeFiles/
+cmake_install.cmake
+Makefile
+compile_commands.json
+CTestTestfile.cmake

@@ -1,0 +1,132 @@
+{
+  "config": "configs/conch_and_xinchi_occ/sanet-point-pillar02-centerhead-conch-11cls-fp16_occ.py",
+  "checkpoint": "work_dirs/occ/epoch_20_ema.pth",
+  "onnx": "work_dirs/onnx/sanet_point_occ_pc_conf.onnx",
+  "opset": 11,
+  "model_type": "SANetPointOcc",
+  "input_names": [
+    "features",
+    "num_points",
+    "coors"
+  ],
+  "input_shape": {
+    "features": [
+      50000,
+      10,
+      1,
+      20
+    ],
+    "num_points": [
+      50000
+    ],
+    "coors": [
+      50000
+    ]
+  },
+  "output_names": [
+    "reg_0",
+    "height_0",
+    "dim_0",
+    "rot_0",
+    "vel_0",
+    "heatmap_0",
+    "reg_1",
+    "height_1",
+    "dim_1",
+    "rot_1",
+    "vel_1",
+    "heatmap_1",
+    "reg_2",
+    "height_2",
+    "dim_2",
+    "rot_2",
+    "vel_2",
+    "heatmap_2",
+    "reg_3",
+    "height_3",
+    "dim_3",
+    "rot_3",
+    "vel_3",
+    "heatmap_3",
+    "reg_4",
+    "height_4",
+    "dim_4",
+    "rot_4",
+    "vel_4",
+    "heatmap_4",
+    "reg_5",
+    "height_5",
+    "dim_5",
+    "rot_5",
+    "vel_5",
+    "heatmap_5",
+    "reg_6",
+    "height_6",
+    "dim_6",
+    "rot_6",
+    "vel_6",
+    "heatmap_6",
+    "reg_7",
+    "height_7",
+    "dim_7",
+    "rot_7",
+    "vel_7",
+    "heatmap_7",
+    "reg_8",
+    "height_8",
+    "dim_8",
+    "rot_8",
+    "vel_8",
+    "heatmap_8",
+    "reg_9",
+    "height_9",
+    "dim_9",
+    "rot_9",
+    "vel_9",
+    "heatmap_9",
+    "occupancy",
+    "occupancy_score"
+  ],
+  "class_names": [
+    "car",
+    "truck",
+    "cyclist",
+    "pedestrian",
+    "cone",
+    "unknown",
+    "excavator_head",
+    "excavator_body",
+    "mining_truck",
+    "stone",
+    "warning_signs"
+  ],
+  "point_cloud_range": [
+    -24,
+    -32,
+    -2.0,
+    24,
+    48,
+    4.0
+  ],
+  "post_pc_range": [
+    -28,
+    -32,
+    -2.0,
+    28,
+    52,
+    4.0
+  ],
+  "occ_range": [
+    -24,
+    -32,
+    -2.0,
+    24,
+    48,
+    4.0
+  ],
+  "occ_voxel_size": [
+    0.4,
+    0.4,
+    0.4
+  ]
+}
